@@ -6,6 +6,7 @@ on:
     paths:
       - 'PINDEL-v1.1-alpha-source.zip'
       - '.github/workflows/android.yml'
+      - 'patches/**'
 permissions:
   contents: write
 jobs:
@@ -49,34 +50,10 @@ jobs:
             test -x "$MANAGER"
             "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
           fi
-      - name: Apply v1.2 Android name-input fix
+      - name: Apply v1.3 changes
         if: steps.source.outputs.ready == 'true'
         working-directory: pindel-project
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path('app/src/main/java/ru/pindel/app/Rules.java')
-          s=p.read_text()
-          old='value.trim().replaceAll("(?U)\\\\s+"," ")'
-          old2='typed.trim().replaceAll("(?U)\\\\s+"," ")'
-          assert old in s and old2 in s
-          s=s.replace(old,'cleanName(value)').replace(old2,'cleanName(typed)')
-          s=s.replace('    public static String nameKey', '''    public static String cleanName(String value){
-                  if(value==null)return "";
-                  StringBuilder out=new StringBuilder(); boolean space=false;
-                  for(int i=0;i<value.length();){int cp=value.codePointAt(i);i+=Character.charCount(cp);
-                      if(Character.isWhitespace(cp)||Character.isSpaceChar(cp)||cp==0x85){space=out.length()>0;continue;}
-                      if(space)out.append(' ');space=false;out.appendCodePoint(cp);
-                  }
-                  return out.toString();
-              }
-              public static String nameKey''')
-          p.write_text(s)
-          p=Path('app/build.gradle')
-          s=p.read_text()
-          assert "versionCode 2;" in s
-          p.write_text(s.replace("versionCode 2;","versionCode 3;").replace("versionName '1.1-alpha'","versionName '1.2-alpha'"))
-          PY
+        run: python3 ../patches/v1.3.py
       - name: Check rules
         if: steps.source.outputs.ready == 'true'
         working-directory: pindel-project
@@ -90,19 +67,40 @@ jobs:
         working-directory: pindel-project
         run: |
           gradle --no-daemon :app:assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ../PINDEL-v1.2-alpha.apk
-      - uses: actions/upload-artifact@v4
+          cp app/build/outputs/apk/debug/app-debug.apk ../PINDEL-build-debug.apk
+      - name: Sign with persistent PINDEL key
+        id: sign
         if: steps.source.outputs.ready == 'true'
+        shell: bash
+        env:
+          PINDEL_KEY: ${{ secrets.PINDEL_SIGNING_KEY }}
+        run: |
+          if [ -z "$PINDEL_KEY" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Build succeeded, but PINDEL_SIGNING_KEY is missing. No update will be published."
+            exit 0
+          fi
+          umask 077
+          KEY=$(mktemp)
+          trap 'rm -f "$KEY"' EXIT
+          printf '%s' "$PINDEL_KEY" | base64 -d > "$KEY"
+          SIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$SIGNER" sign --ks "$KEY" --ks-type PKCS12 --ks-key-alias pindel --ks-pass pass:pindel-release-v1 --key-pass pass:pindel-release-v1 --out PINDEL-v1.3-alpha.apk PINDEL-build-debug.apk
+          "$SIGNER" verify --print-certs PINDEL-v1.3-alpha.apk | tee /tmp/pindel-signature.txt
+          grep -qi 'b05d7863b079429965037fd651525f80e8813e502df78cd099d9a954e5f3329d' /tmp/pindel-signature.txt
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.sign.outputs.ready == 'true'
         with:
-          name: PINDEL-v1.2-alpha
-          path: PINDEL-v1.2-alpha.apk
+          name: PINDEL-v1.3-alpha
+          path: PINDEL-v1.3-alpha.apk
           if-no-files-found: error
       - name: Publish APK
-        if: steps.source.outputs.ready == 'true'
+        if: steps.sign.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v1.2-alpha >/dev/null 2>&1; then
-            gh release create v1.2-alpha --target "$GITHUB_SHA" --title "PINDEL 1.2 alpha" --notes "Android debug build. Install and test alarms and permissions on your device." --prerelease
+          if ! gh release view v1.3-alpha >/dev/null 2>&1; then
+            gh release create v1.3-alpha --target "$GITHUB_SHA" --title "PINDEL 1.3 alpha" --notes "Stable-signature alpha. Update check, free stopwatch, timeout drafts. Back up v1.2 before one-time migration." --prerelease
           fi
-          gh release upload v1.2-alpha PINDEL-v1.2-alpha.apk --clobber
+          gh release upload v1.3-alpha PINDEL-v1.3-alpha.apk --clobber
