@@ -34,6 +34,8 @@ jobs:
         if: steps.source.outputs.ready == 'true'
         with:
           gradle-version: '8.9'
+      - uses: android-actions/setup-android@v3
+        if: steps.source.outputs.ready == 'true'
       - name: Install Android SDK 35
         if: steps.source.outputs.ready == 'true'
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
