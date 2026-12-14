@@ -49,6 +49,34 @@ jobs:
             test -x "$MANAGER"
             "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
           fi
+      - name: Apply v1.2 Android name-input fix
+        if: steps.source.outputs.ready == 'true'
+        working-directory: pindel-project
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('app/src/main/java/ru/pindel/app/Rules.java')
+          s=p.read_text()
+          old='value.trim().replaceAll("(?U)\\\\s+"," ")'
+          old2='typed.trim().replaceAll("(?U)\\\\s+"," ")'
+          assert old in s and old2 in s
+          s=s.replace(old,'cleanName(value)').replace(old2,'cleanName(typed)')
+          s=s.replace('    public static String nameKey', '''    public static String cleanName(String value){
+                  if(value==null)return "";
+                  StringBuilder out=new StringBuilder(); boolean space=false;
+                  for(int i=0;i<value.length();){int cp=value.codePointAt(i);i+=Character.charCount(cp);
+                      if(Character.isWhitespace(cp)||Character.isSpaceChar(cp)||cp==0x85){space=out.length()>0;continue;}
+                      if(space)out.append(' ');space=false;out.appendCodePoint(cp);
+                  }
+                  return out.toString();
+              }
+              public static String nameKey''')
+          p.write_text(s)
+          p=Path('app/build.gradle')
+          s=p.read_text()
+          assert "versionCode 2;" in s
+          p.write_text(s.replace("versionCode 2;","versionCode 3;").replace("versionName '1.1-alpha'","versionName '1.2-alpha'"))
+          PY
       - name: Check rules
         if: steps.source.outputs.ready == 'true'
         working-directory: pindel-project
@@ -62,19 +90,19 @@ jobs:
         working-directory: pindel-project
         run: |
           gradle --no-daemon :app:assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ../PINDEL-v1.1-alpha.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../PINDEL-v1.2-alpha.apk
       - uses: actions/upload-artifact@v4
         if: steps.source.outputs.ready == 'true'
         with:
-          name: PINDEL-v1.1-alpha
-          path: PINDEL-v1.1-alpha.apk
+          name: PINDEL-v1.2-alpha
+          path: PINDEL-v1.2-alpha.apk
           if-no-files-found: error
       - name: Publish APK
         if: steps.source.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v1.1-alpha >/dev/null 2>&1; then
-            gh release create v1.1-alpha --target "$GITHUB_SHA" --title "PINDEL 1.1 alpha" --notes "Android debug build. Install and test alarms and permissions on your device." --prerelease
+          if ! gh release view v1.2-alpha >/dev/null 2>&1; then
+            gh release create v1.2-alpha --target "$GITHUB_SHA" --title "PINDEL 1.2 alpha" --notes "Android debug build. Install and test alarms and permissions on your device." --prerelease
           fi
-          gh release upload v1.1-alpha PINDEL-v1.1-alpha.apk --clobber
+          gh release upload v1.2-alpha PINDEL-v1.2-alpha.apk --clobber
