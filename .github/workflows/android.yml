@@ -1,0 +1,68 @@
+name: Build PINDEL APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'PINDEL-v1.1-alpha-source.zip'
+      - '.github/workflows/android.yml'
+permissions:
+  contents: write
+jobs:
+  apk:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check archive
+        id: source
+        shell: bash
+        run: |
+          if [ -f PINDEL-v1.1-alpha-source.zip ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            unzip -q PINDEL-v1.1-alpha-source.zip
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Upload PINDEL-v1.1-alpha-source.zip to repository root to start the build."
+          fi
+      - uses: actions/setup-java@v4
+        if: steps.source.outputs.ready == 'true'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.source.outputs.ready == 'true'
+        with:
+          gradle-version: '8.9'
+      - name: Install Android SDK 35
+        if: steps.source.outputs.ready == 'true'
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Check rules
+        if: steps.source.outputs.ready == 'true'
+        working-directory: pindel-project
+        run: |
+          mkdir -p /tmp/pindel-check
+          javac -encoding UTF-8 -d /tmp/pindel-check tests/RulesTest.java tests/ParseJava.java app/src/main/java/ru/pindel/app/Rules.java
+          java -cp /tmp/pindel-check RulesTest
+          java -cp /tmp/pindel-check ParseJava app/src/main/java/ru/pindel/app/*.java
+      - name: Build APK
+        if: steps.source.outputs.ready == 'true'
+        working-directory: pindel-project
+        run: |
+          gradle --no-daemon :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../PINDEL-v1.1-alpha.apk
+      - uses: actions/upload-artifact@v4
+        if: steps.source.outputs.ready == 'true'
+        with:
+          name: PINDEL-v1.1-alpha
+          path: PINDEL-v1.1-alpha.apk
+          if-no-files-found: error
+      - name: Publish APK
+        if: steps.source.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view v1.1-alpha >/dev/null 2>&1; then
+            gh release create v1.1-alpha --target "$GITHUB_SHA" --title "PINDEL 1.1 alpha" --notes "Android debug build. Install and test alarms and permissions on your device." --prerelease
+          fi
+          gh release upload v1.1-alpha PINDEL-v1.1-alpha.apk --clobber
