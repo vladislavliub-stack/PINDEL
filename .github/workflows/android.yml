@@ -34,11 +34,21 @@ jobs:
         if: steps.source.outputs.ready == 'true'
         with:
           gradle-version: '8.9'
-      - uses: android-actions/setup-android@v3
-        if: steps.source.outputs.ready == 'true'
       - name: Install Android SDK 35
         if: steps.source.outputs.ready == 'true'
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "Using Android SDK at $SDK"
+          if [ -f "$SDK/platforms/android-35/android.jar" ] && [ -x "$SDK/build-tools/35.0.0/aapt2" ]; then
+            echo "Required SDK components already installed"
+          else
+            MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+            test -x "$MANAGER"
+            "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
+          fi
       - name: Check rules
         if: steps.source.outputs.ready == 'true'
         working-directory: pindel-project
