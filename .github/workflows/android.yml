@@ -77,8 +77,8 @@ jobs:
         run: |
           if [ -z "$PINDEL_KEY" ]; then
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Build succeeded, but PINDEL_SIGNING_KEY is missing. No update will be published."
-            exit 0
+            echo "::error::PINDEL_SIGNING_KEY is missing. No update will be published."
+            exit 1
           fi
           umask 077
           KEY=$(mktemp)
