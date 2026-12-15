@@ -10,7 +10,7 @@ def modify(file,replacements):
 
 modify('Rules.java',[
 ('    public static final int TODO_XP=3;', '''    public static final int TODO_XP=3;
-    private static final int[] TODO_REWARDS={3,10,20,40,75};
+    private static final int[] TODO_REWARDS={3,10,20,40,100};
     public static int todoRarity(int rarity){return rarity>=0&&rarity<TODO_REWARDS.length?rarity:0;}
     public static int todoReward(int rarity){return TODO_REWARDS[todoRarity(rarity)];}
     public static int todoXp(boolean before,boolean after,int rarity){return before==after?0:after?todoReward(rarity):-todoReward(rarity);}''')
@@ -49,4 +49,4 @@ modify('MainActivity.java',[
 ('ПИНДЕЛЬ 1.6-alpha · данные локально','ПИНДЕЛЬ 1.7-alpha · данные локально')
 ])
 p=Path('app/build.gradle');s=p.read_text();assert 'versionCode 7;' in s and "versionName '1.6-alpha'" in s;p.write_text(s.replace('versionCode 7;','versionCode 8;').replace("versionName '1.6-alpha'","versionName '1.7-alpha'"))
-p=Path('tests/RulesTest.java');s=p.read_text();old='System.out.println("46 rule checks: OK");';assert old in s;p.write_text(s.replace(old,'eq(Rules.todoReward(0),3);eq(Rules.todoReward(1),10);eq(Rules.todoReward(2),20);eq(Rules.todoReward(3),40);eq(Rules.todoReward(4),75);eq(Rules.todoReward(-1),3);eq(Rules.todoReward(5),3);eq(Rules.todoXp(false,true,4),75);eq(Rules.todoXp(true,false,4),-75);eq(Rules.todoXp(true,true,4),0);eq(Rules.todoXp(false,true,3)+Rules.todoXp(true,false,3),0);System.out.println("57 rule checks: OK");'))
+p=Path('tests/RulesTest.java');s=p.read_text();old='System.out.println("46 rule checks: OK");';assert old in s;p.write_text(s.replace(old,'eq(Rules.todoReward(0),3);eq(Rules.todoReward(1),10);eq(Rules.todoReward(2),20);eq(Rules.todoReward(3),40);eq(Rules.todoReward(4),100);eq(Rules.todoReward(-1),3);eq(Rules.todoReward(5),3);eq(Rules.todoXp(false,true,4),100);eq(Rules.todoXp(true,false,4),-100);eq(Rules.todoXp(true,true,4),0);eq(Rules.todoXp(false,true,3)+Rules.todoXp(true,false,3),0);System.out.println("57 rule checks: OK");'))
