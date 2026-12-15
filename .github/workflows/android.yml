@@ -50,7 +50,7 @@ jobs:
             test -x "$MANAGER"
             "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
           fi
-      - name: Apply v1.3 through v1.6 changes
+      - name: Apply v1.3 through v1.7 changes
         if: steps.source.outputs.ready == 'true'
         working-directory: pindel-project
         run: |
@@ -58,6 +58,7 @@ jobs:
           python3 ../patches/v1.4.py
           python3 ../patches/v1.5.py
           python3 ../patches/v1.6.py
+          python3 ../features/v1.7.py
       - name: Check rules
         if: steps.source.outputs.ready == 'true'
         working-directory: pindel-project
@@ -89,22 +90,22 @@ jobs:
           trap 'rm -f "$KEY"' EXIT
           printf '%s' "$PINDEL_KEY" | base64 -d > "$KEY"
           SIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          "$SIGNER" sign --ks "$KEY" --ks-type PKCS12 --ks-key-alias pindel --ks-pass pass:pindel-release-v1 --key-pass pass:pindel-release-v1 --out PINDEL-v1.6-alpha.apk PINDEL-build-debug.apk
-          "$SIGNER" verify --print-certs PINDEL-v1.6-alpha.apk | tee /tmp/pindel-signature.txt
+          "$SIGNER" sign --ks "$KEY" --ks-type PKCS12 --ks-key-alias pindel --ks-pass pass:pindel-release-v1 --key-pass pass:pindel-release-v1 --out PINDEL-v1.7-alpha.apk PINDEL-build-debug.apk
+          "$SIGNER" verify --print-certs PINDEL-v1.7-alpha.apk | tee /tmp/pindel-signature.txt
           grep -qi 'b05d7863b079429965037fd651525f80e8813e502df78cd099d9a954e5f3329d' /tmp/pindel-signature.txt
           echo "ready=true" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         if: steps.sign.outputs.ready == 'true'
         with:
-          name: PINDEL-v1.6-alpha
-          path: PINDEL-v1.6-alpha.apk
+          name: PINDEL-v1.7-alpha
+          path: PINDEL-v1.7-alpha.apk
           if-no-files-found: error
       - name: Publish APK
         if: steps.sign.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v1.6-alpha >/dev/null 2>&1; then
-            gh release create v1.6-alpha --target "$GITHUB_SHA" --title "PINDEL 1.6 alpha" --notes "In-app download with Android system installation confirmation. Package and signature verification. Same signing key." --prerelease
+          if ! gh release view v1.7-alpha >/dev/null 2>&1; then
+            gh release create v1.7-alpha --target "$GITHUB_SHA" --title "PINDEL 1.7 alpha" --notes "Quest rarities: 3, 10, 20, 40, 100 XP. Same signing key; keeps existing data." --prerelease
           fi
-          gh release upload v1.6-alpha PINDEL-v1.6-alpha.apk --clobber
+          gh release upload v1.7-alpha PINDEL-v1.7-alpha.apk --clobber
